@@ -1,3 +1,17 @@
+## Table of Contents
+- [Introduction](#introduction)
+- [The template fit use case](#the-template-fit-use-case)
+    - [Context of the specific analysis chosen](#context-of-the-specific-analysis-chosen)
+    - [The traditional approach](#the-traditional-approach)
+- [Benchmarking of traditional approaches](#benchmarking-of-traditional-approaches)
+    - [The L2 stage](#the-l2-stage)
+    - [Template histogram production and fit](#template-histogram-production-and-fit)
+- [Assessment of traditional approaches](#assessment-of-traditional-approaches)
+- [Going beyond traditional approaches](#going-beyond-traditional-approaches)
+    - [Existing work](#existing-work)
+    - [Future milestones](#future-milestones)
+- [References](#references)
+
 ## Introduction
 The Analysis Systems milestone _Collect and curate example analysis use cases with some existing reference implementation_ described in [issue #3](https://github.com/iris-hep/project-milestones/issues/3) resulted in the following set of four benchmark examples of analysis workflows:
 - Z-peak
@@ -18,10 +32,10 @@ The analysis chosen for benchmarking purposes is a search performed with the ATL
 A previous analysis performed with 36.1 fb<sup>-1</sup> of LHC data is published in [Phys. Rev. D 97, 072016 (2018)](https://journals.aps.org/prd/abstract/10.1103/PhysRevD.97.072016).
 The benchmark use case extends this dataset to 139 fb<sup>-1</sup>.
 
-The analysis aims to measure the rate of the _signal_ ttH(bb) process, in a phase space region where many _background_ processes contribute.
+The analysis aims to measure the rate of the ttH(bb) process, in a phase space region where many background processes contribute.
 The size of the dataset that needs to be processed for this analysis is large, due to several features: many background processes need to be considered, dedicated simulation samples are used to provide more events in specific regions of phase space, and a lot of systematic uncertainties considered in the analysis are provided as additional simulation samples.
 
-### The existing approach
+### The traditional approach
 The analysis can be divided into three major steps:
 - DAOD to ntuple conversion
 - ntuple to ntuple processing ("L2")
@@ -58,6 +72,7 @@ The total size of the template histograms produced is around 10-100 MB.
 
 ## Benchmarking of traditional approaches
 This section describes the performance of traditional approaches to the two stages investigated in this use case, L2 and the subsequent template fit.
+It is directly related to [issue #12](https://github.com/iris-hep/project-milestones/issues/12).
 
 ### The L2 stage
 This stage is traditionally performed on batch systems on Tier-3 clusters that belong to the institutes each analyzer works with.
@@ -81,7 +96,7 @@ The time for the L2 stage does depend significantly on the hardware resources av
 The turnaround time for different analyzers with different resources available varies between 6 hours and 2 days.
 To enable direct comparisons with future approaches, a set of docker images ([#1](https://gitlab.cern.ch/alheld/tthbbanalysis-l2-image), [#2](https://gitlab.cern.ch/alheld/ttH-offline-wrapper-image)) was developed to enable this traditional approach on the River cluster.
 
-### Template production and fit
+### Template histogram production and fit
 This step in the workflow contains two parts, the production of around 10,000 template histograms and the remaining workspace creation and statistical analysis.
 [TRExFitter](https://gitlab.cern.ch/TRExStats/TRExFitter) is used for all of the aspects, including some utilities provided in [ttH-offline-wrapper](https://gitlab.cern.ch/alheld/ttH-offline-wrapper).
 
@@ -103,6 +118,35 @@ These are straightforward to parallelize, and thus completed within a few minute
 
 
 ## Assessment of traditional approaches
+This section builds on the benchmarks listed above and discusses the traditional approaches in more detail.
+It is directly related to [issue #12](https://github.com/iris-hep/project-milestones/issues/12).
+
+The tools used in the traditional approach, L2 and [TRExFitter](https://gitlab.cern.ch/TRExStats/TRExFitter), are both configured via a declarative configuration file.
+It is relatively straightforward to get started with both of them.
+For serious use, analyzers do need to add additional tools like [ttH-offline-wrapper](https://gitlab.cern.ch/alheld/ttH-offline-wrapper) to handle parallelization, as sequential processing is prohibitively slow for the full analysis.
+Both configuration formats are custom to the frameworks.
+Their sharing is easily possible.
+The configuration of [TRExFitter](https://gitlab.cern.ch/TRExStats/TRExFitter) depends on the output structure specified in L2, which varies across analyzers.
+This complicates a direct comparison of configuration files to check for consistency.
+The use of non-standard formats also makes it more difficult to interface with additional tools the analyzers may want to use, necessitating the use of custom parsers.
+A common standard format can help here.
+
+Given the turnaround time of L2, it is desirable to limit the amount of times it has to be re-run.
+This causes a dilemma: On one hand, filtering out as many events as possible during this stage reduces the time needed to build template histograms in the next step. On the other hand, filtering out too many events means the L2 stage needs to be re-run when details about the event selection change, which can increase acceptance.
+Faster processing times for L2 would mitigate this issue.
+
+A faster production of template histograms is desirable, as often times analyzers need to wait for these to perform studies.
+It is possible to produce the histograms outside of [TRExFitter](https://gitlab.cern.ch/TRExStats/TRExFitter), which can result in a significantly reduced runtime.
+There is no widely established way of doing this, and again a common configuration format can help promote the development of alternative faster ways to produce these histograms.
+This is especially crucial for studies that optimize the binning of templates, which require many iterations of histogram production.
+A smart grouping of histograms that can be produced together with limited overhead (such as for multiple weight-based varations) could help a lot with speeding up this step.
+
+The time for workspace production and fitting is not a concern in practice.
+Digesting of the results tends to take longer than running a fit again with a different configuration.
+
+The main points identified are the following:
+- the turnaround time with the traditional approach is a limiting factor,
+- the lack of well-defined interfaces to the tools in use and custom configuration formats results in additional work required to efficiently run the the workflow in this analysis use case.
 
 
 ## Going beyond traditional approaches
