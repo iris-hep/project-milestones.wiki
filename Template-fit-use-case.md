@@ -17,6 +17,7 @@ This section describes the context of the analysis use case and the traditional 
 The analysis chosen for benchmarking purposes is a search performed with the ATLAS experiment for Higgs boson production in association with top quark pairs, with at least one lepton from the top quark pair decay and Higgs boson decays to bottom quark pairs.
 A previous analysis performed with 36.1 fb<sup>-1</sup> of LHC data is published in [Phys. Rev. D 97, 072016 (2018)](https://journals.aps.org/prd/abstract/10.1103/PhysRevD.97.072016).
 The benchmark use case extends this dataset to 139 fb<sup>-1</sup>.
+
 The analysis aims to measure the rate of the _signal_ ttH(bb) process, in a phase space region where many _background_ processes contribute.
 The size of the dataset that needs to be processed for this analysis is large, due to several features: many background processes need to be considered, dedicated simulation samples are used to provide more events in specific regions of phase space, and a lot of systematic uncertainties considered in the analysis are provided as additional simulation samples.
 
@@ -38,7 +39,7 @@ The input dataset size in this step is slightly above 1 PB, and the resulting ou
 #### ntuple to ntuple ("L2")
 The second step in the workflow is the first part of the template fit use case for benchmarking.
 This step takes the centrally produced dataset from the previous step as input, and produces an output of typically several hundred GB in size.
-The [TTHbbAnalysis](https://gitlab.cern.ch/atlasHTop/TTHbbAnalysis/) software is traditionally used, and will also be called "L2" in the following.
+The [TTHbbAnalysis](https://gitlab.cern.ch/atlasHTop/TTHbbAnalysis/) software is traditionally used, and the relevant part of this software will be called "L2" in the following.
 Analyzers steer L2 in various ways.
 One approach for steering is [ttH-offline-wrapper](https://gitlab.cern.ch/alheld/ttH-offline-wrapper).
 The operations performed at the L2 stage include the following:
@@ -55,10 +56,53 @@ This workspace is used for subsequent statistical analysis.
 The total size of the template histograms produced is around 10-100 MB.
 
 
-## Benchmarking
+## Benchmarking of traditional approaches
+This section describes the performance of traditional approaches to the two stages investigated in this use case, L2 and the subsequent template fit.
+
+### The L2 stage
+This stage is traditionally performed on batch systems on Tier-3 clusters that belong to the institutes each analyzer works with.
+The turnaround time for a full processing of the 15 TB input mostly depends on the available bandwidth with which the inputs are provided, the availability of nodes on the batch system, and the parallelization implemented by the analyzer.
+
+With a moderate parallelization over several hundred jobs, and using a full batch system with 368 cores in Intel Xeon E5-2650 v2 CPUS, it takes around 12 hours to run this stage.
+The memory consumption typically does not exceed 1 GB per job, and the real turnaround time is limited by several jobs that take significantly longer than others to run.
+These jobs process the largest samples, which can reach up to 1 TB, and do so multiple times for multiple systematic variations.
+While it is possible to parallelize further to limit the dataset size processed by each job, the limiting factor in this benchmark is the bandwidth for reading the files from the worker nodes.
+In this case, the input dataset is stored locally on the cluster itself.
+Additional parallelization does not lead to an overall reduction of real time to wait from launch until completion of the L2 stage.
+
+The steering of L2 for this test is performed with [ttH-offline-wrapper](https://gitlab.cern.ch/alheld/ttH-offline-wrapper).
+The [TTHbbAnalysis](https://gitlab.cern.ch/atlasHTop/TTHbbAnalysis/) framework used in this step is ROOT-based and loops over events.
+
+Given the large input dataset size for this step, local storage of it on the cluster used for calculations is not always possible.
+As an alternative, the dataset is saved on disks that belong to Tier-2 clusters and then streamed to the jobs running on Tier-3 batch systems.
+This typically does not introduce a significant overhead and results in a similar turnaround time.
+
+The time for the L2 stage does depend significantly on the hardware resources available.
+The turnaround time for different analyzers with different resources available varies between 6 hours and 2 days.
+To enable direct comparisons with future approaches, a set of docker images ([#1](https://gitlab.cern.ch/alheld/tthbbanalysis-l2-image), [#2](https://gitlab.cern.ch/alheld/ttH-offline-wrapper-image)) was developed to enable this traditional approach on the River cluster.
+
+### Template production and fit
+This step in the workflow contains two parts, the production of around 10,000 template histograms and the remaining workspace creation and statistical analysis.
+[TRExFitter](https://gitlab.cern.ch/TRExStats/TRExFitter) is used for all of the aspects, including some utilities provided in [ttH-offline-wrapper](https://gitlab.cern.ch/alheld/ttH-offline-wrapper).
+
+The production of template fit histograms is the slowest part of this stage.
+[TRExFitter](https://gitlab.cern.ch/TRExStats/TRExFitter) is used for simple parallelization of this step across phase space regions.
+Further parallelization across samples and systematic uncertainties is possible, but requires a subsequent short post-processing step.
+The histogram production with [TRExFitter](https://gitlab.cern.ch/TRExStats/TRExFitter) is performed again via an event loop in ROOT, and the time scales linearly with the amount of events provided from L2.
+
+With a lot of parallelization applied, the time for the histogram production can be brought to around half an hour.
+More commonly, this step takes analyzers who did not implement as much parallelization (or are limited by the available cores) between one and multiple hours.
+When studying the performance of the fit in additional validation regions, the amount of histograms needed and the time spent producing them can increase by around a factor of 10.
+These additional histograms typically do not need to be reproduced frequently.
+
+The workspace creation is not parallelized and takes around 2 minutes.
+Many different kinds of fits can be performed without having to alter the workspace, so it is typically not reproduced very often.
+A single fit is completed in around 1 minute.
+For the evaluation of the impact of systematic uncertainties, four additional fits are needed per nuisance parameter, resulting in a few hundred fits in total.
+These are straightforward to parallelize, and thus completed within a few minutes on a batch system.
 
 
-## Limitations of traditional approaches
+## Assessment of traditional approaches
 
 
 ## Going beyond traditional approaches
