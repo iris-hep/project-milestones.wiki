@@ -1,6 +1,5 @@
 ## Introduction
 The Analysis Systems milestone _Collect and curate example analysis use cases with some existing reference implementation_ described in [issue #3](https://github.com/iris-hep/project-milestones/issues/3) resulted in the following set of four benchmark examples of analysis workflows:
-
 - Z-peak
 - CMS OpenData Higgs demo
 - Template fit
@@ -12,8 +11,48 @@ This page collects the relevant information regarding the third example use case
 Many of the links provided on this page point to ATLAS-internal information, which requires ATLAS credentials to access.
 
 ## The template fit use case
+This section describes the context of the analysis use case and the traditional approach used.
+
 ### Context of the specific analysis chosen
+The analysis chosen for benchmarking purposes is a search performed with the ATLAS experiment for Higgs boson production in association with top quark pairs, with at least one lepton from the top quark pair decay and Higgs boson decays to bottom quark pairs.
+A previous analysis performed with 36.1 fb<sup>-1</sup> of LHC data is published in [Phys. Rev. D 97, 072016 (2018)](https://journals.aps.org/prd/abstract/10.1103/PhysRevD.97.072016).
+The benchmark use case extends this dataset to 139 fb<sup>-1</sup>.
+The analysis aims to measure the rate of the _signal_ ttH(bb) process, in a phase space region where many _background_ processes contribute.
+The size of the dataset that needs to be processed for this analysis is large, due to several features: many background processes need to be considered, dedicated simulation samples are used to provide more events in specific regions of phase space, and a lot of systematic uncertainties considered in the analysis are provided as additional simulation samples.
+
 ### The existing approach
+The analysis can be divided into three major steps:
+- DAOD to ntuple conversion
+- ntuple to ntuple processing ("L2")
+- Template histogram production and statistical analysis
+
+The input dataset for the first step is centrally produced for use of many different ATLAS analyses. It slightly exceeds 1 PB in size.
+
+#### DAOD to ntuple
+The conversion of the centrally provided DAODs to ntuples is performed on the grid, and can take up to multiple weeks.
+The resulting output is used by many analyzers across multiple different analyses.
+This part of the analysis workflow is not part of the benchmark of the template fit use case.
+It is performed with the [AnalysisTop](https://twiki.cern.ch/twiki/bin/view/AtlasProtected/TopxAODStartGuideR21) software and the [TTHbbAnalysis](https://gitlab.cern.ch/atlasHTop/TTHbbAnalysis/) framework.
+The input dataset size in this step is slightly above 1 PB, and the resulting output around 15 TB.
+
+#### ntuple to ntuple ("L2")
+The second step in the workflow is the first part of the template fit use case for benchmarking.
+This step takes the centrally produced dataset from the previous step as input, and produces an output of typically several hundred GB in size.
+The [TTHbbAnalysis](https://gitlab.cern.ch/atlasHTop/TTHbbAnalysis/) software is traditionally used, and will also be called "L2" in the following.
+Analyzers steer L2 in various ways.
+One approach for steering is [ttH-offline-wrapper](https://gitlab.cern.ch/alheld/ttH-offline-wrapper).
+The operations performed at the L2 stage include the following:
+- Event filtering, to only retain events needed for subsequent statistical analysis,
+- Calculation of normalization weights, such that the total sum of weights in simulated samples matches the predicted cross-section of the sample,
+- Evaluation of quantities like MVAs used in the subsequent statistical analysis,
+- Optional re-calibration if possible and needed, which can be faster than re-running the full DAOD to ntuple conversion again.
+
+#### Template histograms, statistical analysis
+The output of L2 forms the input to the production of template fit histograms with [TRExFitter](https://gitlab.cern.ch/TRExStats/TRExFitter).
+Histograms are needed for each sample in each sample in each region of phase space under each systematic variation, which results in a number of histograms needed of the order of 10,000.
+[TRExFitter](https://gitlab.cern.ch/TRExStats/TRExFitter) then builds a [HistFactory](https://cds.cern.ch/record/1456844/) workspace by combining these templates together to form the statistical model.
+This workspace is used for subsequent statistical analysis.
+The total size of the template histograms produced is around 10-100 MB.
 
 
 ## Benchmarking
@@ -59,3 +98,5 @@ This milestone will continue the exploratory work from [issue #10](https://githu
     - [TRExFitter config translation](https://github.com/alexander-held/TRExFitter-config-translation)
     - [ServiceX](https://github.com/ssl-hep/ServiceX)
     - [ServiceX for TRExFitter](https://github.com/kyungeonchoi/ServiceXforTRExFitter)
+- Additional material
+    - [HistFactory](https://cds.cern.ch/record/1456844/)
